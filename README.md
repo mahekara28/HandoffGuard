@@ -6,7 +6,7 @@ A Gemini-powered review and release gate for agent handoffs. Compare the propose
 
 [Watch the 60-second demo](https://mahekara28.github.io/HandoffGuard/) · [Explore the animated workflow](https://mahekara28.github.io/HandoffGuard/demo/) · [Kaggle writeup](docs/KAGGLE_WRITEUP.md) · [Deployment guide](docs/DEPLOY.md)
 
-[![Watch the prototype walkthrough](docs/assets/video-frame-0.png)](https://mahekara28.github.io/HandoffGuard/assets/handoffguard-demo.mp4)
+[![Watch the prototype walkthrough](docs/assets/workflow-preview.gif)](https://mahekara28.github.io/HandoffGuard/assets/handoffguard-demo.mp4)
 
 ## The failure we want to catch
 
