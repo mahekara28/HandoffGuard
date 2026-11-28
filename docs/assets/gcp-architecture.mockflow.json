@@ -1,0 +1,248 @@
+{
+  "title": "HandoffGuard \u2014 GCP deployment blueprint (cloud not live verified)",
+  "diagramType": "gcloud",
+  "flowDirection": "horizontal",
+  "class": "GraphLinksModel",
+  "nodeDataArray": [
+    {
+      "key": "producer",
+      "text": "Producer agent\nGoogle ADK / Context Relay",
+      "type": "External",
+      "color": "#374151",
+      "fillColor": "#F9FAFB"
+    },
+    {
+      "key": "reviewer",
+      "text": "Human reviewer\nApprove / reject / clarify",
+      "type": "External",
+      "color": "#374151",
+      "fillColor": "#F9FAFB"
+    },
+    {
+      "key": "receiver",
+      "text": "Receiving agent\nApproved current revision only",
+      "type": "External",
+      "color": "#374151",
+      "fillColor": "#F9FAFB"
+    },
+    {
+      "key": "cloud",
+      "text": "GCP PROJECT \u2014 CONFIGURABLE, NOT LIVE VERIFIED",
+      "type": "Service",
+      "color": "#4285F4",
+      "fillColor": "#FFFFFF",
+      "isGroup": true,
+      "fontColor": "#4285F4"
+    },
+    {
+      "key": "edge",
+      "text": "Firebase access boundary",
+      "type": "Service",
+      "color": "#FBBC04",
+      "fillColor": "#FFFFFF",
+      "isGroup": true,
+      "fontColor": "#B08000",
+      "group": "cloud"
+    },
+    {
+      "key": "host",
+      "text": "Firebase Hosting\nOptional Cloud Run rewrite",
+      "type": "HTTPS frontend",
+      "color": "#4285F4",
+      "fillColor": "#EFF5FF",
+      "service": "Firebase Hosting",
+      "group": "edge"
+    },
+    {
+      "key": "auth",
+      "text": "Firebase Authentication\nID tokens + UID allowlists",
+      "type": "Identity",
+      "color": "#4285F4",
+      "fillColor": "#EFF5FF",
+      "service": "Firebase Authentication",
+      "group": "edge"
+    },
+    {
+      "key": "region",
+      "text": "Runtime + data / us-central1 deployment configuration",
+      "type": "Service",
+      "color": "#34A853",
+      "fillColor": "#FFFFFF",
+      "isGroup": true,
+      "fontColor": "#228043",
+      "group": "cloud"
+    },
+    {
+      "key": "run",
+      "text": "HandoffGuard on Cloud Run\nPreflight \u2192 Gemini \u2192 quote validation\nHuman decision \u2192 revision gate",
+      "type": "Review + release API",
+      "color": "#4285F4",
+      "fillColor": "#EFF5FF",
+      "service": "Cloud Run",
+      "group": "region"
+    },
+    {
+      "key": "firestore",
+      "text": "Firestore Native\nRevision transactions\nApproved memory / 768-d vectors",
+      "type": "Database + vector search",
+      "color": "#4285F4",
+      "fillColor": "#EFF5FF",
+      "service": "Firestore",
+      "group": "region"
+    },
+    {
+      "key": "gemini",
+      "text": "Gemini\nReview + embeddings\nDeveloper API OR Vertex AI",
+      "type": "Configured model route",
+      "color": "#4285F4",
+      "fillColor": "#EFF5FF",
+      "service": "Vertex AI",
+      "group": "cloud"
+    },
+    {
+      "key": "ops",
+      "text": "Build + operations / deployment configuration",
+      "type": "Service",
+      "color": "#EA4335",
+      "fillColor": "#FFFFFF",
+      "isGroup": true,
+      "fontColor": "#C53030",
+      "group": "cloud"
+    },
+    {
+      "key": "build",
+      "text": "Cloud Build\nDocker build + deployment",
+      "type": "CI/CD",
+      "color": "#4285F4",
+      "fillColor": "#EFF5FF",
+      "service": "Cloud Build",
+      "group": "ops"
+    },
+    {
+      "key": "registry",
+      "text": "Artifact Registry\nImage tagged by BUILD_ID",
+      "type": "Container images",
+      "color": "#4285F4",
+      "fillColor": "#EFF5FF",
+      "service": "Artifact Registry",
+      "group": "ops"
+    },
+    {
+      "key": "secret",
+      "text": "Secret Manager\nModel key + review token",
+      "type": "Secrets",
+      "color": "#4285F4",
+      "fillColor": "#EFF5FF",
+      "service": "Secret Manager",
+      "group": "ops"
+    },
+    {
+      "key": "iam",
+      "text": "IAM service account\nLeast privilege runtime identity",
+      "type": "Authorization",
+      "color": "#4285F4",
+      "fillColor": "#EFF5FF",
+      "service": "Identity and Access Management",
+      "group": "ops"
+    },
+    {
+      "key": "logging",
+      "text": "Cloud Logging\nStructured metadata only",
+      "type": "Observability",
+      "color": "#4285F4",
+      "fillColor": "#EFF5FF",
+      "service": "Cloud Logging",
+      "group": "ops"
+    },
+    {
+      "key": "optional",
+      "text": "Optional integrations / enable separately",
+      "type": "Service",
+      "color": "#9AA0A6",
+      "fillColor": "#FFFFFF",
+      "isGroup": true,
+      "fontColor": "#59636D",
+      "group": "cloud"
+    },
+    {
+      "key": "bucket",
+      "text": "Cloud Storage\nEvidence archive",
+      "type": "Optional evidence storage",
+      "color": "#4285F4",
+      "fillColor": "#EFF5FF",
+      "service": "Cloud Storage",
+      "group": "optional"
+    },
+    {
+      "key": "bq",
+      "text": "BigQuery\nAggregate snapshot export",
+      "type": "Optional batch analytics",
+      "color": "#4285F4",
+      "fillColor": "#EFF5FF",
+      "service": "BigQuery",
+      "group": "optional"
+    }
+  ],
+  "linkDataArray": [
+    {
+      "from": "producer",
+      "to": "run",
+      "text": "submit"
+    },
+    {
+      "from": "reviewer",
+      "to": "host",
+      "text": "HTTPS"
+    },
+    {
+      "from": "host",
+      "to": "run",
+      "text": "rewrite"
+    },
+    {
+      "from": "auth",
+      "to": "run",
+      "text": "ID token"
+    },
+    {
+      "from": "run",
+      "to": "receiver",
+      "text": "release"
+    },
+    {
+      "from": "run",
+      "to": "gemini",
+      "text": ""
+    },
+    {
+      "from": "run",
+      "to": "firestore",
+      "text": ""
+    },
+    {
+      "from": "run",
+      "to": "bucket",
+      "text": "archive"
+    },
+    {
+      "from": "build",
+      "to": "registry",
+      "text": ""
+    },
+    {
+      "from": "registry",
+      "to": "run",
+      "text": "deploy"
+    },
+    {
+      "from": "secret",
+      "to": "run",
+      "text": ""
+    },
+    {
+      "from": "run",
+      "to": "logging",
+      "text": ""
+    }
+  ]
+}

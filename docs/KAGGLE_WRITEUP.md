@@ -35,7 +35,11 @@ Approved decisions can be embedded and stored as reviewed memory. Relevant prior
 
 The local prototype uses Python and SQLite. The repository provides a Dockerfile, Cloud Build configuration, and deployment instructions for Cloud Run. Gemini can be accessed through the configured Developer API or enterprise/Vertex path. Firestore supports cloud revision storage and approved vector memory. Firebase Hosting and Auth can provide the public desk and identity boundary. Cloud Storage evidence archives and BigQuery aggregate exports are optional.
 
-![Deployment architecture](https://mahekara28.github.io/HandoffGuard/assets/architecture.svg)
+![HandoffGuard GCP and Firebase architecture](https://mahekara28.github.io/HandoffGuard/assets/gcp-architecture.png)
+
+[Open the full-resolution diagram](https://mahekara28.github.io/HandoffGuard/assets/gcp-architecture.png) · [Editable MockFlow GCP board](https://app.mockflow.com/ideaboard-demo/f44c06431b0f416d8c02a30f81c7e179)
+
+The diagram separates the verified GitHub Pages and local prototype from the configured cloud path. Cloud Build builds the container, Artifact Registry holds versioned images, and Cloud Run uses a dedicated IAM identity and injected Secret Manager values. Firebase verifies reviewer identity before the API applies role and revision checks. Firestore stores revision state and approved vector memory; optional Cloud Storage archives evidence and the BigQuery exporter writes aggregate counts. Cloud Logging receives structured metadata rather than raw handoff text. These are deployment configurations and code paths, not evidence of a completed cloud rollout.
 
 This is a supported deployment architecture, not a claim that all of those services are running in the public walkthrough. The public project page hosts the demonstration and source links; the review service requires credentials and a local or cloud deployment.
 

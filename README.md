@@ -27,7 +27,7 @@ Approved decisions can become reviewed memory for later handoffs. Prior context 
 
 ## Architecture
 
-![HandoffGuard Google Cloud deployment architecture](docs/assets/architecture.svg)
+![HandoffGuard Google Cloud deployment architecture](docs/assets/gcp-architecture.png)
 
 The local desk uses Python and SQLite. The repository includes configurable Gemini, Cloud Run, Firestore, Firebase, Cloud Storage and BigQuery paths. **The public walkthrough does not claim a live GCP backend.** See the deployment guide for credentials, roles, indexes and verification.
 
@@ -36,6 +36,8 @@ The local desk uses Python and SQLite. The repository includes configurable Gemi
 ![Actual offline release check in the review desk](docs/assets/release-proof.jpg)
 
 The submission checkout passed **32 offline tests** and the actual desk passed **5/5 release lifecycle checks**. [Recorded check output](docs/assets/release-check.json). The 60-second video is narrated by Mahek and combines a synthetic explanatory workflow with this actual capture. Animation timing is illustrative. Live Gemini accuracy is not established by the offline tests.
+
+[Full-resolution GCP + Firebase architecture](docs/assets/gcp-architecture.png) · [Editable MockFlow diagram](https://app.mockflow.com/ideaboard-demo/f44c06431b0f416d8c02a30f81c7e179) · [Architecture and implementation map](docs/ARCHITECTURE.md)
 
 ## Run locally
 
