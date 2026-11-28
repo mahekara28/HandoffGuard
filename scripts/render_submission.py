@@ -1,6 +1,9 @@
-"""Render a 60-second captioned prototype walkthrough. Requires Pillow + ffmpeg."""
+"""Render the 60-second prototype walkthrough. Add --captions for burned-in subtitles.
+
+Requires Pillow + ffmpeg. The default public cut has no subtitles.
+"""
 from pathlib import Path
-import json, math, subprocess, textwrap
+import json, math, subprocess, sys, textwrap
 from PIL import Image, ImageDraw, ImageFont
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'docs/assets'
@@ -22,6 +25,7 @@ timeline=json.loads(timeline_path.read_text()) if timeline_path.exists() else No
 voiceover=OUT/'mahek-voiceover.m4a'
 video_path=OUT/('handoffguard-silent.mp4' if voiceover.exists() else 'handoffguard-demo.mp4')
 W,H,FPS=1280,720,15
+CAPTIONS='--captions' in sys.argv
 proc=subprocess.Popen(['ffmpeg','-y','-f','rawvideo','-vcodec','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-an','-c:v','libx264','-preset','fast','-crf','20','-pix_fmt','yuv420p','-movflags','+faststart',str(video_path)],stdin=subprocess.PIPE,stderr=open('/private/tmp/handoffguard-render.log','w'))
 proof=Image.open(OUT/'release-proof.jpg').convert('RGB')
 for frame in range(60*FPS):
@@ -82,11 +86,12 @@ for frame in range(60*FPS):
    txt(64,240+j*86,a,24,GREEN);txt(145,230+j*86,b,38)
   txt(64,535,'github.com/mahekara28/HandoffGuard',23,GREEN)
   txt(64,574,'mahekara28.github.io/HandoffGuard',20,MUTED)
- d.rectangle((0,620,W,H),fill=INK)
- caption=scenes[scene][1]
- if timeline:
-  caption=next((c['text'] for c in timeline['captions'] if c['start']<=t<c['end']),'')
- for j,line in enumerate(textwrap.wrap(caption,90)):txt(48,636+j*28,line,23,'#ffffff')
+ if CAPTIONS:
+  d.rectangle((0,620,W,H),fill=INK)
+  caption=scenes[scene][1]
+  if timeline:
+   caption=next((c['text'] for c in timeline['captions'] if c['start']<=t<c['end']),'')
+  for j,line in enumerate(textwrap.wrap(caption,90)):txt(48,636+j*28,line,23,'#ffffff')
  d.rectangle((0,710,int(W*(t/60)),720),fill='#8bc6a4')
  txt(1170,590,f'{int(t):02d} / 60',16,MUTED)
  proc.stdin.write(im.tobytes())
