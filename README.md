@@ -35,7 +35,7 @@ The local desk uses Python and SQLite. The repository includes configurable Gemi
 
 ![Actual offline release check in the review desk](docs/assets/release-proof.jpg)
 
-The submission checkout passed **32 offline tests** and the actual desk passed **5/5 release lifecycle checks**. [Recorded check output](docs/assets/release-check.json). The video combines a synthetic explanatory workflow with this actual capture. Animation timing is illustrative. Live Gemini accuracy is not established by the offline tests.
+The submission checkout passed **32 offline tests** and the actual desk passed **5/5 release lifecycle checks**. [Recorded check output](docs/assets/release-check.json). The 60-second video is narrated by Mahek and combines a synthetic explanatory workflow with this actual capture. Animation timing is illustrative. Live Gemini accuracy is not established by the offline tests.
 
 ## Run locally
 

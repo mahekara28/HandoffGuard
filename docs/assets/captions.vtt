@@ -1,0 +1,64 @@
+WEBVTT
+
+00:00:00.340 --> 00:00:02.920
+An AI agent can finish its task
+
+00:00:02.920 --> 00:00:05.520
+and still hand the next agent the wrong instruction.
+
+00:00:05.890 --> 00:00:08.290
+“Keep the deprecated API alias”
+
+00:00:08.550 --> 00:00:09.670
+becomes “remove it.”
+
+00:00:09.840 --> 00:00:13.220
+One changed word can undo the original requirement.
+
+00:00:13.550 --> 00:00:15.360
+I’m Mahek, and I built HandoffGuard
+
+00:00:15.360 --> 00:00:17.900
+to catch that drift before the next agent acts.
+
+00:00:18.310 --> 00:00:21.490
+Gemini compares the original instruction with the proposed handoff
+
+00:00:21.490 --> 00:00:24.750
+and flags conflicts, missing requirements, and ambiguity—
+
+00:00:24.750 --> 00:00:27.400
+with quotes a reviewer can inspect.
+
+00:00:27.720 --> 00:00:30.710
+The reviewer can approve, reject, or request clarification.
+
+00:00:31.470 --> 00:00:33.190
+Every edit creates a new revision,
+
+00:00:33.190 --> 00:00:37.450
+so an old approval cannot authorize a changed instruction.
+
+00:00:37.910 --> 00:00:41.150
+In this prototype, all five offline release checks pass.
+
+00:00:41.490 --> 00:00:42.770
+The changed handoff is held,
+
+00:00:42.770 --> 00:00:46.000
+and only the corrected, approved revision moves forward.
+
+00:00:46.340 --> 00:00:48.600
+The service runs locally, with a deployment path
+
+00:00:48.600 --> 00:00:50.960
+to Cloud Run, Firestore, and Gemini.
+
+00:00:51.390 --> 00:00:53.880
+The goal is simple: preserve the intent,
+
+00:00:54.110 --> 00:00:55.600
+make the evidence visible,
+
+00:00:55.600 --> 00:00:57.780
+and review the handoff before it becomes an action.

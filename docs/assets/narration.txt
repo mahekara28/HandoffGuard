@@ -1,11 +1,41 @@
-00:00 — One changed verb can reverse an agent task. The source says keep the API alias. The handoff says remove it.
+00:00:00.340 — An AI agent can finish its task
 
-00:10 — HandoffGuard checks the boundary. Gemini proposes structured findings. Local checks verify exact quotes. A human reviewer decides whether to approve, reject, or clarify.
+00:00:02.920 — and still hand the next agent the wrong instruction.
 
-00:20 — Approval belongs to one revision. An edit supersedes the old packet. The conflicting revision is rejected, and both earlier packets remain held.
+00:00:05.890 — “Keep the deprecated API alias”
 
-00:30 — The correction restores the original instruction. The reviewer approves revision three. Only this approved current revision becomes available to the receiving agent.
+00:00:08.550 — becomes “remove it.”
 
-00:40 — Here is the actual prototype. All five offline release checks passed. Thirty two offline tests passed too. This check makes no model call.
+00:00:09.840 — One changed word can undo the original requirement.
 
-00:50 — The configurable cloud path uses Cloud Run, Gemini, and Firestore. Firebase, storage, and analytics are optional. This architecture still requires a verified cloud deployment.
+00:00:13.550 — I’m Mahek, and I built HandoffGuard
+
+00:00:15.360 — to catch that drift before the next agent acts.
+
+00:00:18.310 — Gemini compares the original instruction with the proposed handoff
+
+00:00:21.490 — and flags conflicts, missing requirements, and ambiguity—
+
+00:00:24.750 — with quotes a reviewer can inspect.
+
+00:00:27.720 — The reviewer can approve, reject, or request clarification.
+
+00:00:31.470 — Every edit creates a new revision,
+
+00:00:33.190 — so an old approval cannot authorize a changed instruction.
+
+00:00:37.910 — In this prototype, all five offline release checks pass.
+
+00:00:41.490 — The changed handoff is held,
+
+00:00:42.770 — and only the corrected, approved revision moves forward.
+
+00:00:46.340 — The service runs locally, with a deployment path
+
+00:00:48.600 — to Cloud Run, Firestore, and Gemini.
+
+00:00:51.390 — The goal is simple: preserve the intent,
+
+00:00:54.110 — make the evidence visible,
+
+00:00:55.600 — and review the handoff before it becomes an action.

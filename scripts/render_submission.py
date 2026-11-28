@@ -1,6 +1,6 @@
 """Render a 60-second captioned prototype walkthrough. Requires Pillow + ffmpeg."""
 from pathlib import Path
-import math, subprocess, textwrap
+import json, math, subprocess, textwrap
 from PIL import Image, ImageDraw, ImageFont
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'docs/assets'
@@ -14,12 +14,22 @@ scenes=[
  ('Only the correction crosses the gate.','Revision 3 restores the instruction. Approve the current revision to release it.','Receiver contract · current and approved'),
  ('A real, repeatable release check.','The actual desk passes all five offline release checks. No model call is used.','Actual prototype capture · offline lifecycle test'),
  ('Built for the Google Cloud path.','Cloud Run hosts the gate. Gemini reviews. Firestore holds revisions and approved memory.','Configurable architecture · cloud deployment not verified'),
+ ('HandoffGuard.','Catch meaning drift before the next agent acts.','Built and narrated by Mahek · Gemini × Kaggle prototype'),
+ ('Preserve the intent.','Review the handoff before it becomes an action.','Explore the source, workflow, and local prototype'),
 ]
+timeline_path=OUT/'voiceover-timeline.json'
+timeline=json.loads(timeline_path.read_text()) if timeline_path.exists() else None
+voiceover=OUT/'mahek-voiceover.m4a'
+video_path=OUT/('handoffguard-silent.mp4' if voiceover.exists() else 'handoffguard-demo.mp4')
 W,H,FPS=1280,720,15
-proc=subprocess.Popen(['ffmpeg','-y','-f','rawvideo','-vcodec','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-an','-c:v','libx264','-preset','fast','-crf','20','-pix_fmt','yuv420p','-movflags','+faststart',str(OUT/'handoffguard-demo.mp4')],stdin=subprocess.PIPE,stderr=open('/private/tmp/handoffguard-render.log','w'))
+proc=subprocess.Popen(['ffmpeg','-y','-f','rawvideo','-vcodec','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-an','-c:v','libx264','-preset','fast','-crf','20','-pix_fmt','yuv420p','-movflags','+faststart',str(video_path)],stdin=subprocess.PIPE,stderr=open('/private/tmp/handoffguard-render.log','w'))
 proof=Image.open(OUT/'release-proof.jpg').convert('RGB')
 for frame in range(60*FPS):
  t=frame/FPS; scene=int(t//10); u=(t%10)/10
+ if timeline:
+  cues=timeline['scenes']; k=max(i for i,cue in enumerate(cues) if cue['at']<=t)
+  cue=cues[k]; scene=cue['scene']; stop=cues[k+1]['at'] if k+1<len(cues) else 60
+  u=(t-cue['at'])/(stop-cue['at'])
  im=Image.new('RGB',(W,H),BG); d=ImageDraw.Draw(im)
  def txt(x,y,s,n=22,c=INK):d.text((x,y),s,font=font(n),fill=c)
  def box(x,y,w,h,title,lines,c=GREEN):
@@ -55,16 +65,39 @@ for frame in range(60*FPS):
   # Actual screenshot, never a fabricated model response.
   thumb=proof.crop((0,0,proof.width,int(proof.height*.58)));thumb.thumbnail((1120,350));im.paste(thumb,((W-thumb.width)//2,215))
   txt(48,575,'32 offline tests passed · 5/5 release checks passed',20,GREEN)
- else:
+ elif scene==5:
   for x,y,w,title,lines,c in [(48,230,320,'Firebase',['Optional Hosting + Auth'],BLUE),(470,230,320,'Cloud Run',['Review + release API'],GREEN),(890,230,340,'Gemini',['Review + embeddings'],GREEN),(470,440,320,'Firestore',['Revisions + memory'],GOLD),(890,440,340,'Storage / BigQuery',['Optional evidence + export'],GOLD)]:box(x,y,w,140,title,lines,c)
   arrow(380,300,450,300);arrow(805,300,870,300);arrow(630,380,630,425,GOLD)
   txt(48,460,'Local mode',24,MUTED);txt(48,502,'Python + SQLite',22);txt(48,548,'Same release policy.',20)
+ elif scene==6:
+  for j,(title,lines,c) in enumerate([
+   ('COMPARE',['Original instruction','Proposed handoff'],BLUE),
+   ('REVIEW',['Cited evidence','Human decision'],GOLD),
+   ('RELEASE',['Current revision','Approved intent'],GREEN)]):
+   box(48+j*420,265,365,220,title,lines,c)
+   if j:arrow(420+(j-1)*420,375,455+(j-1)*420,375)
+  txt(48,530,'By Mahek Ara',24,MUTED)
+ else:
+  for j,(a,b) in enumerate([('01','Preserve the intent.'),('02','Make the evidence visible.'),('03','Review before action.')]):
+   txt(64,240+j*86,a,24,GREEN);txt(145,230+j*86,b,38)
+  txt(64,535,'github.com/mahekara28/HandoffGuard',23,GREEN)
+  txt(64,574,'mahekara28.github.io/HandoffGuard',20,MUTED)
  d.rectangle((0,620,W,H),fill=INK)
- for j,line in enumerate(textwrap.wrap(scenes[scene][1],100)):txt(48,636+j*28,line,23,'#ffffff')
+ caption=scenes[scene][1]
+ if timeline:
+  caption=next((c['text'] for c in timeline['captions'] if c['start']<=t<c['end']),'')
+ for j,line in enumerate(textwrap.wrap(caption,90)):txt(48,636+j*28,line,23,'#ffffff')
  d.rectangle((0,710,int(W*(t/60)),720),fill='#8bc6a4')
  txt(1170,590,f'{int(t):02d} / 60',16,MUTED)
  proc.stdin.write(im.tobytes())
- if frame in [0,4*10*FPS,5*10*FPS+100]:im.save(OUT/f'video-frame-{scene}.png')
+ if frame==0 or (scene in [4,5] and .6<u<.6+1/(FPS*(stop-cue['at']) if timeline else FPS*10)):
+  im.save(OUT/f'video-frame-{scene}.png')
 proc.stdin.close()
 if proc.wait():raise RuntimeError('ffmpeg failed; see render log')
+if voiceover.exists():
+ subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-i',str(video_path),'-i',str(voiceover),
+                 '-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','copy','-t','60',
+                 '-metadata','title=HandoffGuard — narrated by Mahek',
+                 '-movflags','+faststart',str(OUT/'handoffguard-demo.mp4')],check=True)
+ video_path.unlink()
 print(OUT/'handoffguard-demo.mp4')

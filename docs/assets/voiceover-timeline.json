@@ -1,0 +1,144 @@
+{
+  "duration": 60,
+  "scenes": [
+    {
+      "at": 0,
+      "scene": 0
+    },
+    {
+      "at": 13.45,
+      "scene": 6
+    },
+    {
+      "at": 18.200000000000003,
+      "scene": 1
+    },
+    {
+      "at": 31.18,
+      "scene": 2
+    },
+    {
+      "at": 37.7,
+      "scene": 4
+    },
+    {
+      "at": 41.35,
+      "scene": 3
+    },
+    {
+      "at": 46.24,
+      "scene": 5
+    },
+    {
+      "at": 51.21000000000001,
+      "scene": 7
+    }
+  ],
+  "captions": [
+    {
+      "start": 0.34,
+      "end": 2.92,
+      "text": "An AI agent can finish its task"
+    },
+    {
+      "start": 2.92,
+      "end": 5.52,
+      "text": "and still hand the next agent the wrong instruction."
+    },
+    {
+      "start": 5.89,
+      "end": 8.29,
+      "text": "\u201cKeep the deprecated API alias\u201d"
+    },
+    {
+      "start": 8.55,
+      "end": 9.67,
+      "text": "becomes \u201cremove it.\u201d"
+    },
+    {
+      "start": 9.84,
+      "end": 13.22,
+      "text": "One changed word can undo the original requirement."
+    },
+    {
+      "start": 13.55,
+      "end": 15.36,
+      "text": "I\u2019m Mahek, and I built HandoffGuard"
+    },
+    {
+      "start": 15.36,
+      "end": 17.9,
+      "text": "to catch that drift before the next agent acts."
+    },
+    {
+      "start": 18.31,
+      "end": 21.49,
+      "text": "Gemini compares the original instruction with the proposed handoff"
+    },
+    {
+      "start": 21.49,
+      "end": 24.75,
+      "text": "and flags conflicts, missing requirements, and ambiguity\u2014"
+    },
+    {
+      "start": 24.75,
+      "end": 27.4,
+      "text": "with quotes a reviewer can inspect."
+    },
+    {
+      "start": 27.72,
+      "end": 30.71,
+      "text": "The reviewer can approve, reject, or request clarification."
+    },
+    {
+      "start": 31.47,
+      "end": 33.19,
+      "text": "Every edit creates a new revision,"
+    },
+    {
+      "start": 33.19,
+      "end": 37.45,
+      "text": "so an old approval cannot authorize a changed instruction."
+    },
+    {
+      "start": 37.91,
+      "end": 41.15,
+      "text": "In this prototype, all five offline release checks pass."
+    },
+    {
+      "start": 41.49,
+      "end": 42.77,
+      "text": "The changed handoff is held,"
+    },
+    {
+      "start": 42.77,
+      "end": 46.0,
+      "text": "and only the corrected, approved revision moves forward."
+    },
+    {
+      "start": 46.34,
+      "end": 48.6,
+      "text": "The service runs locally, with a deployment path"
+    },
+    {
+      "start": 48.6,
+      "end": 50.96,
+      "text": "to Cloud Run, Firestore, and Gemini."
+    },
+    {
+      "start": 51.39,
+      "end": 53.88,
+      "text": "The goal is simple: preserve the intent,"
+    },
+    {
+      "start": 54.11,
+      "end": 55.6,
+      "text": "make the evidence visible,"
+    },
+    {
+      "start": 55.6,
+      "end": 57.78,
+      "text": "and review the handoff before it becomes an action."
+    }
+  ]
+}
