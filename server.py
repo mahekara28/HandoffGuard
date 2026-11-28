@@ -1,6 +1,7 @@
 import hmac
 import json
 import os
+import time
 
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -14,7 +15,10 @@ from starlette.routing import Route, Mount
 from starlette.staticfiles import StaticFiles
 
 from release_check import run_check, run_gemini_demo
-from review import needs_fresh_review, released, ALIAS_SOURCE, ALIAS_HANDOFF, RISK, gemini_configured, BAD, GOOD, DEFAULT, MISSING, Problem, decide, submit
+from eval_cases import run_eval_suite
+from review import (needs_fresh_review, released, ALIAS_SOURCE, ALIAS_HANDOFF, RISK,
+                    gemini_configured, model_name, provider_name, log_event, BAD, GOOD,
+                    DEFAULT, MISSING, Problem, decide, submit)
 from storage import Store
 from cloud_services import firebase_user
 
@@ -54,10 +58,14 @@ async def home(request):
     return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-store"})
 
 
+async def healthz(request):
+    return JSONResponse({"ok": True})
+
+
 async def config(request):
-    return JSONResponse({"model": os.getenv("GEMINI_MODEL") or "Unconfigured",
+    return JSONResponse({"model": model_name(),
                          "live": gemini_configured(),
-                         "provider": "Vertex AI" if os.getenv("VERTEX_PROJECT") and not os.getenv("GEMINI_API_KEY") else "Gemini API",
+                         "provider": provider_name(),
                          "firebase": bool(os.getenv("HANDOFF_FIREBASE_PROJECT")),
                          "firebase_web_key": os.getenv("HANDOFF_FIREBASE_WEB_KEY", ""),
                          "auto": os.getenv("HANDOFF_AUTO_RELEASE") == "1",
@@ -72,6 +80,10 @@ async def reviews(request):
     if request.method == "POST":
         data = await payload(request)
         record = await run_in_threadpool(submit, data)
+        usage = record.get("usage") or {}
+        log_event("review_packet", packet_id=record.get("id"), state=record.get("state"),
+                  model=usage.get("model"), latency_ms=usage.get("latency_ms"),
+                  input_tokens=usage.get("input_tokens"), output_tokens=usage.get("output_tokens"))
         return JSONResponse(public(record), status_code=503 if record["state"] == "failed" else 200)
     records = await run_in_threadpool(lambda: Store().recent())
     return JSONResponse([{k: public(r).get(k) for k in ("id", "reference", "revision", "state", "updated")} for r in records])
@@ -83,13 +95,12 @@ async def packet(request):
         raise Problem(404, "Unknown packet.")
     if request.method == "POST":
         data = await payload(request)
-        token = os.getenv("HANDOFF_REVIEW_TOKEN")
-        if not os.getenv("HANDOFF_FIREBASE_PROJECT") and (token or os.getenv("K_SERVICE")) and not (token and hmac.compare_digest(
-                request.headers.get("x-review-token", "").encode(), token.encode())):
-            raise Problem(403, "Enter the reviewer token to record a decision.")
         record = await run_in_threadpool(decide, key, data.get("decision"), getattr(request.state, "reviewer", "Reviewer"))
+        log_event("review_decision", packet_id=key, state=record.get("state"),
+                  actor=getattr(request.state, "reviewer", "Reviewer"))
     else:
-        record = await run_in_threadpool(lambda: Store().get(key))
+        release_read = request.url.path.endswith(("/release", "/simulate"))
+        record = await run_in_threadpool(lambda: Store().get_current(key) if release_read else Store().get(key))
     if record is None:
         raise Problem(404, "Unknown packet.")
     if request.url.path.endswith("/simulate"):
@@ -111,7 +122,7 @@ async def receive(request):
     key = request.path_params["key"]
     if len(key) != 64 or any(c not in "0123456789abcdef" for c in key):
         raise Problem(404, "Unknown assignment.")
-    record = await run_in_threadpool(lambda: Store().get(key))
+    record = await run_in_threadpool(lambda: Store().get_current(key))
     if not record or record.get("receiver_uid") != uid:
         raise Problem(404, "Unknown assignment.")
     return JSONResponse(released(record))
@@ -126,13 +137,19 @@ async def gemini_demo(request):
     return JSONResponse(await run_in_threadpool(run_gemini_demo))
 
 
+async def evals(request):
+    await payload(request)
+    return JSONResponse(await run_in_threadpool(run_eval_suite))
+
+
 async def problem(request, exc):
     return JSONResponse({"error": str(exc)}, status_code=exc.code)
 
 
-app = Starlette(routes=[Route("/", home), Route("/api/config", config),
+app = Starlette(routes=[Route("/", home), Route("/healthz", healthz), Route("/api/config", config),
                         Route("/api/self-test", self_test, methods=["POST"]),
                         Route("/api/gemini-demo", gemini_demo, methods=["POST"]),
+                        Route("/api/evals", evals, methods=["POST"]),
                         Route("/api/receiver/{key}/release", receive),
                         Route("/api/reviews", reviews, methods=["GET", "POST"]),
                         Route("/api/reviews/{key}/release", packet),
@@ -147,26 +164,48 @@ if not os.getenv("K_SERVICE"):
 
 
 async def privacy(request, call_next):
+    started = time.monotonic()
+
+    def finish(response, *, error=None):
+        if request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Content-Security-Policy"] = "default-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        log_event("http_request", path=request.url.path, method=request.method, status=response.status_code,
+                  latency_ms=round((time.monotonic() - started) * 1000), error=error)
+        return response
+
     project = os.getenv("HANDOFF_FIREBASE_PROJECT")
-    if project and request.url.path.startswith("/api/") and request.url.path != "/api/config":
-        auth = request.headers.get("authorization", "")
-        claims = await run_in_threadpool(firebase_user, auth[7:], project) if auth.startswith("Bearer ") else None
-        if not claims:
-            return JSONResponse({"error":"Sign in to the review desk."}, status_code=401, headers={"Cache-Control":"no-store"})
-        uid = claims["sub"]
-        reviewers = os.getenv("HANDOFF_FIREBASE_REVIEWERS", "").split(",")
-        members = os.getenv("HANDOFF_FIREBASE_MEMBERS", "").split(",")
-        request.state.uid = uid
-        receiver_read = request.method == "GET" and request.url.path.startswith("/api/receiver/")
-        if not receiver_read and uid not in reviewers and (uid not in members or request.url.path.endswith("/decision")):
-            return JSONResponse({"error":"Your account lacks permission for this action."}, status_code=403, headers={"Cache-Control":"no-store"})
-        request.state.reviewer = "Reviewer " + uid
-    response = await call_next(request)
-    if request.url.path.startswith("/api/"):
-        response.headers["Cache-Control"] = "no-store"
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["Content-Security-Policy"] = "default-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
-    return response
+    protected_api = request.url.path.startswith("/api/") and request.url.path != "/api/config"
+    if protected_api:
+        if project:
+            auth = request.headers.get("authorization", "")
+            claims = await run_in_threadpool(firebase_user, auth[7:], project) if auth.startswith("Bearer ") else None
+            if not claims:
+                return finish(JSONResponse({"error":"Sign in to the review desk."}, status_code=401),
+                              error="authentication")
+            uid = claims["sub"]
+            reviewers = [u.strip() for u in os.getenv("HANDOFF_FIREBASE_REVIEWERS", "").split(",") if u.strip()]
+            members = [u.strip() for u in os.getenv("HANDOFF_FIREBASE_MEMBERS", "").split(",") if u.strip()]
+            request.state.uid = uid
+            receiver_read = request.method == "GET" and request.url.path.startswith("/api/receiver/")
+            if not receiver_read and uid not in reviewers and (uid not in members or request.url.path.endswith("/decision")):
+                return finish(JSONResponse({"error":"Your account lacks permission for this action."}, status_code=403),
+                              error="authorization")
+            request.state.reviewer = "Reviewer " + uid
+        else:
+            token = os.getenv("HANDOFF_REVIEW_TOKEN")
+            if (token or os.getenv("K_SERVICE")) and not (token and hmac.compare_digest(
+                    request.headers.get("x-review-token", "").encode(), token.encode())):
+                return finish(JSONResponse({"error":"Enter the reviewer token to access the review desk."}, status_code=403),
+                              error="authentication")
+    try:
+        response = await call_next(request)
+    except Exception as exc:
+        log_event("http_request_failed", path=request.url.path, method=request.method,
+                  latency_ms=round((time.monotonic() - started) * 1000), error=type(exc).__name__)
+        raise
+    return finish(response)
 
 
 app.add_middleware(BaseHTTPMiddleware, dispatch=privacy)

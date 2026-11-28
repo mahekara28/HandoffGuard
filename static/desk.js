@@ -2,14 +2,19 @@
 const $ = id => document.getElementById(id);
 const labels = {archived:"Archived",superseded:"Superseded",checking:"Checking", pending:"Awaiting decision", approved:"Approved", rejected:"Rejected", clarification:"Clarification requested", blocked:"Policy block", failed:"Review failed"};
 const verdicts = {aligned:"Requirements match", conflict:"Instructions conflict", missing:"A requirement is missing", unclear:"Meaning is unclear", off_task:"Decision outside the task", sensitive:"Credential detected", suspicious:"Instruction override detected", unavailable:"Review unavailable"};
-let idToken = "", editing = null;
+let idToken = "", reviewToken = "", editing = null;
 let config, selected = null, rows = [], revision = 0, loading = false;
 
 async function api(path, body, headers = {}) {
-  const options = body === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json", ...headers}, body:JSON.stringify(body)};
+  const options = {headers:{...headers}};
+  if (body !== undefined) {
+    options.method = "POST"; options.headers["Content-Type"] = "application/json"; options.body = JSON.stringify(body);
+  }
   if (idToken) options.headers = {...options.headers, Authorization:"Bearer " + idToken};
+  if (config?.protected && reviewToken) options.headers = {...options.headers, "X-Review-Token":reviewToken};
   const response = await fetch(path, options);
   if (response.status === 401 && config?.firebase) {idToken = ""; loginView(true);}
+  if (response.status === 403 && config?.protected) {reviewToken = ""; tokenView(true);}
   const result = await response.json();
   if (!response.ok && result.state !== "failed") throw Error(result.error || "The service is unavailable. Please retry.");
   return result;
@@ -20,7 +25,10 @@ function bind(id, action) {
 }
 function packetPath(id) { return "/api/reviews/" + id; }
 function drawQueue() {
-  const visible = rows.filter(r => !$("filter").value || r.state === $("filter").value);
+  const visible = rows.filter(r => !$("filter").value || r.state === $("filter").value).slice().sort((a,b) => {
+    const stateOrder = Number(b.state === "pending") - Number(a.state === "pending");
+    return stateOrder || (Number(b.updated) || 0) - (Number(a.updated) || 0);
+  });
 
   const buttons = visible.map(r => {
     const btn = document.createElement("button"), meta = document.createElement("small");
@@ -43,10 +51,28 @@ function show(r) {
   $("stamp").textContent = (r.revision ? "Revision " + r.revision : "Prior review") + " · " + new Date(r.updated*1000).toLocaleString() + (r.decision_by ? " · " + r.decision_by : "");
   const f = r.finding || {};
   $("engine").textContent = r.engine || "Review in progress"; $("verdict").textContent = verdicts[f.status] || "Checking handoff";
+  const usage = r.usage || {}, usageParts = [];
+  if (usage.latency_ms != null) usageParts.push(usage.latency_ms + " ms");
+  if (usage.input_tokens != null) usageParts.push(usage.input_tokens + " input tokens");
+  if (usage.output_tokens != null) usageParts.push(usage.output_tokens + " output tokens");
+  $("usage").textContent = usageParts.join(" · "); $("usage").hidden = !usageParts.length;
   $("reason").textContent = f.reason || "The result will appear here automatically.";
   $("verdict").parentElement.dataset.tone = f.status === "aligned" ? "pass" : "hold";
   $("evidence").hidden = !f.source_quote && !f.handoff_quote;
   $("sq").textContent = f.source_quote || "—"; $("hq").textContent = f.handoff_quote || "—";
+  $("memoryWarning").textContent = r.memory_error || ""; $("memoryWarning").hidden = !r.memory_error;
+  const related = Array.isArray(r.related_approvals) ? r.related_approvals : [];
+  $("relatedApprovals").hidden = !related.length;
+  $("relatedList").replaceChildren(...related.map(item => {
+    const panel = document.createElement("details"), summary = document.createElement("summary");
+    const title = item.reference || "Approved decision";
+    summary.textContent = title + (item.revision != null ? " · revision " + item.revision : ""); panel.append(summary);
+    const packet = document.createElement("small"); packet.textContent = "Packet " + (item.packet_id || "unknown"); panel.append(packet);
+    const reason = document.createElement("p"); reason.textContent = item.finding_reason || item.reason || "No review reason recorded."; panel.append(reason);
+    const label = document.createElement("h4"); label.textContent = "Approved handoff"; panel.append(label);
+    const handoff = document.createElement("blockquote"); handoff.textContent = item.handoff || "—"; panel.append(handoff);
+    return panel;
+  }));
   $("fullsource").textContent = r.source; $("fullhandoff").textContent = r.handoff; $("full").hidden = !r.source;
   $("history").replaceChildren(...(r.events || []).map(event => {
     const li = document.createElement("li");
@@ -65,7 +91,7 @@ function show(r) {
     }
     return panel;
   }));
-  $("controls").hidden = r.state !== "pending"; $("tokenLabel").hidden = !config.protected;
+  $("controls").hidden = r.state !== "pending";
   for (const button of document.querySelectorAll("[data-action]")) {
     const rec = {Approve:"approved", Reject:"rejected"}[r.recommended_action] || "clarification";
     button.classList.toggle("primary",button.dataset.action === rec);
@@ -125,18 +151,27 @@ async function refresh() {
     if (latest && latest.updated !== selected.updated) await openPacket(latest.id);
   } finally { loading = false; }
 }
-function loginView(visible) {
-  $("testDesk").hidden = visible; $("liveDemo").hidden = visible;
+function authView(kind) {
+  const visible = Boolean(kind);
+  for (const id of ["testDesk","liveDemo","runEvals"]) $(id).hidden = visible;
   if (visible) $("testResult").hidden = true;
-  $("login").hidden = !visible; $("workspace").hidden = visible; $("navigation").hidden = visible;
+  $("login").hidden = kind !== "firebase"; $("tokenLogin").hidden = kind !== "token";
+  $("workspace").hidden = visible; $("navigation").hidden = visible;
+}
+function loginView(visible) { authView(visible ? "firebase" : null); }
+function tokenView(visible) { authView(visible ? "token" : null); }
+function toolsDisabled(disabled) {
+  $("testDesk").disabled = disabled;
+  $("liveDemo").disabled = disabled || !config.live;
+  $("runEvals").disabled = disabled || !config.live;
 }
 async function start() {
   config = await api("/api/config");
   $("receiverLabel").hidden = !config.firebase;
   async function runDemo(live) {
     $("tools").open = false;
-    $("testDesk").disabled = $("liveDemo").disabled = true;
-    $("testResult").hidden = false; $("testSteps").replaceChildren();
+    toolsDisabled(true);
+    $("testResult").hidden = false; $("testSteps").replaceChildren(); $("testSummary").textContent = "";
     $("testTitle").textContent = live ? "Gemini is reviewing the sample handoffs…" : "Checking the release flow…";
     try {
       const result = await api(live ? "/api/gemini-demo" : "/api/self-test", {});
@@ -155,13 +190,43 @@ async function start() {
         return line;
       }));
     } catch (err) { $("testTitle").textContent = "Test unavailable"; notice(err.message); }
-    finally { $("testDesk").disabled = false; $("liveDemo").disabled = !config.live; }
+    finally { toolsDisabled(false); }
+  }
+  async function runEvals() {
+    $("tools").open = false;
+    if (!config.live || !window.confirm("Run six live model evaluations? These calls use Gemini quota and may be billed.")) return;
+    toolsDisabled(true); $("testResult").hidden = false; $("testSteps").replaceChildren();
+    $("testTitle").textContent = "Running six model evaluations…"; $("testSummary").textContent = "";
+    try {
+      const result = await api("/api/evals", {});
+      $("testTitle").textContent = result.passed ? "All model evaluations passed" : "Model evaluations need attention";
+      const summary = [result.provider, result.model].filter(Boolean);
+      if (result.latency_ms != null) summary.push(result.latency_ms + " ms total");
+      if (result.input_tokens != null) summary.push(result.input_tokens + " input tokens");
+      if (result.output_tokens != null) summary.push(result.output_tokens + " output tokens");
+      $("testSummary").textContent = summary.join(" · ");
+      const cases = Array.isArray(result.cases) ? result.cases : [];
+      $("testSteps").replaceChildren(...cases.map(item => {
+        const line = document.createElement("li");
+        line.textContent = (item.passed ? "Pass · " : "Fail · ") + item.name + " · expected " + item.expected + ", got " + item.actual;
+        const reason = document.createElement("p"); reason.textContent = item.reason || "No reason returned."; line.append(reason);
+        const details = [];
+        if (item.latency_ms != null) details.push(item.latency_ms + " ms");
+        if (item.input_tokens != null) details.push(item.input_tokens + " input tokens");
+        if (item.output_tokens != null) details.push(item.output_tokens + " output tokens");
+        if (details.length) { const meta = document.createElement("small"); meta.textContent = details.join(" · "); line.append(meta); }
+        return line;
+      }));
+    } catch (err) { $("testTitle").textContent = "Evaluations unavailable"; notice(err.message); }
+    finally { toolsDisabled(false); }
   }
   bind("testDesk", () => runDemo(false));
   bind("liveDemo", () => runDemo(true));
+  bind("runEvals", runEvals);
   bind("closeTest", () => { $("testResult").hidden = true; });
   $("submit").disabled = !config.live;
   $("liveDemo").disabled = !config.live;
+  $("runEvals").disabled = !config.live;
   $("connection").textContent = config.live ? config.provider + " configured · " + config.model : "Gemini is offline here. Open the URL printed by your --gemini server.";
   $("policy").textContent = config.auto ? "Aligned packets release automatically" : "Reviewer approval required";
   for (const name of [...Object.keys(config.examples),"Custom"]) $("example").add(new Option(name,name));
@@ -194,7 +259,7 @@ async function start() {
     button.onclick = async () => {
       const id = selected.id; button.disabled = true;
       try {
-        const r = await api(packetPath(id)+"/decision",{decision:button.dataset.action},{"X-Review-Token":$("token").value});
+        const r = await api(packetPath(id)+"/decision",{decision:button.dataset.action});
         if (selected?.id === id) { notice(""); show(r); } await refresh();
       } catch(e) { notice(e.message); } finally {button.disabled = false;}
     };
@@ -217,7 +282,18 @@ async function start() {
         await refresh(); loginView(false); notice("");
       } catch(e) { idToken = ""; notice(e.message); }
     };
-  } else {await refresh();}
-  setInterval(() => {if (!document.hidden && (!config.firebase || idToken)) refresh().catch(e=>notice(e.message));},4000);
+  } else if (config.protected) {
+    tokenView(true);
+    $("tokenLogin").onsubmit = async event => {
+      event.preventDefault(); reviewToken = $("reviewToken").value;
+      try {
+        await refresh(); $("reviewToken").value = ""; tokenView(false); notice("");
+      } catch(e) { reviewToken = ""; $("reviewToken").value = ""; tokenView(true); notice(e.message); }
+    };
+  } else {authView(null); await refresh();}
+  setInterval(() => {
+    const authenticated = config.firebase ? idToken : config.protected ? reviewToken : true;
+    if (!document.hidden && authenticated) refresh().catch(e=>notice(e.message));
+  },4000);
 }
 start().catch(e=>notice(e.message));

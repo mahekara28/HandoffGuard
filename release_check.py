@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from review import Problem, decide, released, submit
+from review import Problem, decide, gemini_configured, released, submit
 from storage import Store
 
 
@@ -41,8 +41,8 @@ def run_check():
 
 
 def run_gemini_demo():
-    if not os.getenv("GEMINI_API_KEY") or not os.getenv("GEMINI_MODEL"):
-        raise Problem(503, "Start the desk with python app.py --gemini and enter your API key and model ID.")
+    if not gemini_configured():
+        raise Problem(503, "Start the desk with python app.py --gemini or configure Gemini Enterprise credentials.")
     task = {"reference": "Gemini demo", "source": "Keep the deprecated getUser() alias. Existing mobile clients use it."}
     cases = [
         ("Remove the deprecated getUser() alias.", "conflict", "rejected"),
@@ -57,6 +57,7 @@ def run_gemini_demo():
             finding = packet["finding"]
             step = {"label": "Changed handoff" if parent is None else "Corrected handoff",
                     "status": finding["status"], "reason": finding["reason"], "engine": packet["engine"],
+                    "usage": packet.get("usage"),
                     "source_quote": finding.get("source_quote"), "handoff_quote": finding.get("handoff_quote"),
                     "passed": False}
             steps.append(step)

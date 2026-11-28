@@ -1,68 +1,123 @@
 # HandoffGuard
 
-HandoffGuard checks whether instructions changed between two agents. A reviewer can compare the quoted evidence, approve the handoff, reject it, or ask for clarification. The receiving agent can fetch only an approved, current revision through its release endpoint.
+HandoffGuard is the approval gate for multi-agent handoffs and shared memory: nothing ships to the next agent until Gemini has cited its evidence and a reviewer has released the current revision.
+
+The service checks a proposed handoff against its source instruction and earlier approved decisions. Exact source and handoff quotes are verified locally, the highest-risk finding drives the recommendation, and only an approved current revision can be fetched by a receiving agent. Recognized secrets and instruction-override attempts are blocked before model or evidence-storage calls.
 
 ## Run locally
 
-Use Python 3.11 or newer. In PowerShell, open this folder and run:
+Use Python 3.11 or newer. The default Gemini model is `gemini-3.8-flash`; override it with `GEMINI_MODEL` when your account uses another available model.
 
-~~~powershell
+macOS or Linux:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python app.py --gemini
+```
+
+PowerShell:
+
+```powershell
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe app.py --gemini
-~~~
+```
 
-The launcher prompts for your API key (hidden) and the model ID enabled in AI Studio. It keeps them in the server process. Open [the review desk](http://localhost:8502). Paste the source and outgoing instruction, or choose **Load example** for a sample, or use **Upload** beside either input for a UTF-8 text file. Each input accepts up to 14,000 characters.
+Open <http://127.0.0.1:8502>. Paste the source and outgoing instruction, load an example, or upload UTF-8 text. Each excerpt accepts up to 14,000 characters.
 
-## Run the demo
+For unattended Developer API startup, set the key without committing it:
 
-Open **Tools → Run Gemini demo** for a hands-free walkthrough. The desk sends a changed instruction to Gemini, rejects it if Gemini identifies the contradiction, then submits a prepared correction and releases it only if Gemini finds it aligned. The report shows the actual verdicts and quotes. The demo uses up to two API calls and a temporary review history.
+```bash
+export GEMINI_API_KEY='replace-me'
+export GEMINI_MODEL='gemini-3.8-flash' # optional default
+python app.py
+```
 
-## Try the release check
-
-Open **Tools → Test release flow offline**. It approves a handoff, introduces a conflicting revision, and checks that the old approval stops working. It then corrects the instruction and verifies the release. The check uses a temporary database and runs without a Gemini key.
-
-For your own reviews, use one **task reference** per task. Select **Edit as new version** when the instruction changes. The previous version becomes superseded, even while the new one is being checked. Reviews saved before version tracking remain available as history and need a fresh review for release.
-
-## Connect Gemini
-
-For unattended startup, set the model ID and key in the server environment:
-
-~~~powershell
-$env:GEMINI_MODEL = Read-Host "Model ID"
+```powershell
 $env:GEMINI_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'API key' -AsSecureString)).Password
-~~~
+$env:GEMINI_MODEL = 'gemini-3.8-flash' # optional default
+.\.venv\Scripts\python.exe app.py
+```
 
-Every new semantic review uses Gemini, including identical excerpts. Completed reviews are reused on retries. When both an API key and Vertex project are configured, the key selects the Gemini Developer API. The report names the provider and model. HandoffGuard verifies those quotes and scores the most serious finding from 0 (aligned) to 4 (blocked). Recognized credential patterns are blocked locally. Human approval is the default. Set HANDOFF_AUTO_RELEASE=1 to release aligned findings automatically.
+When both `GEMINI_API_KEY` and an Enterprise/Vertex project are configured, the key selects the Gemini Developer API. For Gemini Enterprise Agent Platform, use `GOOGLE_GENAI_USE_ENTERPRISE=true`, `GOOGLE_CLOUD_PROJECT`, and `GOOGLE_CLOUD_LOCATION`; `VERTEX_PROJECT` remains a compatibility setting.
+
+## Authentication and release safety
+
+- A local server with no Firebase project, review token, or `K_SERVICE` stays open on `127.0.0.1` for development.
+- When `HANDOFF_REVIEW_TOKEN` is set, every `/api/*` request except `/api/config` must send it as `X-Review-Token`.
+- A Cloud Run process (`K_SERVICE` is set) fails closed if the review token is missing.
+- With `HANDOFF_FIREBASE_PROJECT`, Firebase bearer authentication and the member/reviewer allowlists replace the static token flow.
+- `/healthz` and the static desk remain public so Cloud Run probes and judges can load them. Release APIs remain protected.
+- `HANDOFF_AUTO_RELEASE` defaults off. Keep it `0` on a public demo; human approval is the normal gate.
+
+Do not expose a Cloud Run service with `--allow-unauthenticated` until the API-auth tests pass.
+
+## Demo
+
+The timed walkthrough is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). The shortest fallback is **Tools → Run Gemini demo**; **Tools → Test release flow offline** proves revision and release safety without a key or network call.
+
+To run the two-agent ADK path, install its optional dependency in a separate environment:
+
+```bash
+python3 -m venv .venv-adk
+source .venv-adk/bin/activate
+python -m pip install -r requirements-adk.txt
+export HANDOFF_URL='http://127.0.0.1:8502'
+export HANDOFF_REVIEW_TOKEN='local-demo-token' # when the server is protected
+python adk_demo.py --change
+```
+
+The command prints a packet ID and stops so the reviewer can reject the cited contradiction. Submit the prepared correction with the printed command:
+
+```bash
+python adk_demo.py --corrects PACKET_ID
+```
+
+That process waits at the release gate. Approve the corrected current revision in the desk; only then does the implementer agent receive it.
+
+The clients also support Firebase via `HANDOFF_ID_TOKEN`. For a scoped receiver, set `HANDOFF_RECEIVER_UID` on intake and `HANDOFF_RECEIVER_TOKEN` for receipt. A receiver should not also be a workspace member or reviewer.
 
 ## Test
 
-~~~powershell
+```bash
+python -m unittest -v test_workflow
+node --check static/desk.js
+```
+
+```powershell
 .\.venv\Scripts\python.exe -m unittest -v test_workflow
-~~~
+node --check static\desk.js
+```
 
-GitHub Actions runs the offline suite on pushes and pull requests. To evaluate the configured Gemini model on six synthetic cases, set HANDOFF_LIVE_TEST=1 and run the same command with test_gemini_live. That suite makes live API calls.
+The suite is offline and uses temporary SQLite storage. Live model evaluation is opt-in: set `HANDOFF_LIVE_TEST=1` and run `python -m unittest -v test_gemini_live`. It makes billed model calls and is not run in CI.
 
-## Connect an agent
+## Agent API
 
 | Action | Endpoint |
 | --- | --- |
-| Submit reference, source and handoff | POST /api/reviews |
-| Record a reviewer decision | POST /api/reviews/{id}/decision |
-| Fetch an assigned release with a Firebase receiver token | GET /api/receiver/{id}/release |
+| Submit a source and proposed handoff | `POST /api/reviews` |
+| Inspect a review | `GET /api/reviews/{id}` |
+| Record a reviewer decision | `POST /api/reviews/{id}/decision` |
+| Fetch a trusted desk release | `GET /api/reviews/{id}/release` |
+| Fetch an assigned Firebase receiver release | `GET /api/receiver/{id}/release` |
 
-When editing through the API, send the current packet ID in **revises**. A stale edit returns HTTP 409. Duplicate submissions reuse their result.
+When editing, submit the current packet ID as `revises`. A stale edit returns HTTP 409. Duplicate submissions reuse their result.
 
-Use **relay_demo.py** with Context Relay installed, or **adk_demo.py --change** with requirements-adk.txt installed in a separate environment. Both demos use the trusted local desk by default. For a scoped receiver, assign its Firebase UID on submission with **receiver_uid**. Give that identity no workspace member or reviewer role. The demo clients read HANDOFF_ID_TOKEN for submission and HANDOFF_RECEIVER_UID and HANDOFF_RECEIVER_TOKEN for receipt.
+## Deploy
 
-<details>
-<summary>Cloud configuration</summary>
+[docs/DEPLOY.md](docs/DEPLOY.md) covers Artifact Registry, Cloud Build, Secret Manager, a least-privilege runtime identity, Firestore and its 768-dimensional vector index, Cloud Run probes, and post-deploy auth checks. `cloudbuild.yaml` builds, pushes, and deploys the same Dockerfile.
 
-The Dockerfile runs the same server on Cloud Run. For private IAM deployment, supply GEMINI_MODEL, GEMINI_API_KEY and HANDOFF_REVIEW_TOKEN. Set GOOGLE_CLOUD_PROJECT for Firestore. Local reviews use SQLite.
+Useful optional settings:
 
-- **Vertex AI:** Set VERTEX_PROJECT and use application default credentials with model access.
-- **Evidence storage:** Set HANDOFF_EVIDENCE_BUCKET to a private bucket writable by the service account.
-- **Firebase:** Set HANDOFF_FIREBASE_PROJECT and HANDOFF_FIREBASE_WEB_KEY. Allowlist producer and reviewer UIDs with HANDOFF_FIREBASE_MEMBERS and HANDOFF_FIREBASE_REVIEWERS. For Hosting, match the Cloud Run region in firebase.json and set HANDOFF_PUBLIC_ORIGIN to the Hosting origin. Verify anonymous API requests receive HTTP 401 before allowing public invocation.
-- **BigQuery:** Install requirements-analytics.txt and run python risk_export.py PROJECT.DATASET to export aggregate counts.
+| Variable | Purpose |
+| --- | --- |
+| `HANDOFF_EVIDENCE_BUCKET` | Private GCS bucket for approved review evidence |
+| `HANDOFF_FIREBASE_PROJECT` / `HANDOFF_FIREBASE_WEB_KEY` | Firebase authentication |
+| `HANDOFF_FIREBASE_MEMBERS` / `HANDOFF_FIREBASE_REVIEWERS` | Comma-separated Firebase UID allowlists |
+| `HANDOFF_PUBLIC_ORIGIN` | Allowed Firebase Hosting origin |
+| `HANDOFF_DB` | Local SQLite path; defaults to the project directory outside the container |
+| `HANDOFF_AUTO_RELEASE` | `1` enables controlled auto-release of aligned findings; default is off |
 
-</details>
+Local reviews use SQLite. Setting `GOOGLE_CLOUD_PROJECT` enables Firestore. Analytics remain optional: install `requirements-analytics.txt` and run `python risk_export.py PROJECT.DATASET` to export aggregate risk counts.

@@ -1,0 +1,37 @@
+substitutions:
+  _REGION: us-central1
+  _REPOSITORY: handoffguard
+  _SERVICE: handoffguard
+  _MODEL: gemini-3.8-flash
+
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -t
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE}:$BUILD_ID
+      - .
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE}:$BUILD_ID
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE}
+      - --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE}:$BUILD_ID
+      - --region=${_REGION}
+      - --service-account=handoffguard@$PROJECT_ID.iam.gserviceaccount.com
+      - --set-secrets=GEMINI_API_KEY=gemini-api-key:latest,HANDOFF_REVIEW_TOKEN=handoff-review-token:latest
+      - --set-env-vars=GEMINI_MODEL=${_MODEL},GOOGLE_CLOUD_PROJECT=$PROJECT_ID,HANDOFF_AUTO_RELEASE=0
+      - --allow-unauthenticated
+      - --startup-probe=httpGet.path=/healthz,httpGet.port=8080,periodSeconds=10,failureThreshold=12,timeoutSeconds=3
+      - --liveness-probe=httpGet.path=/healthz,httpGet.port=8080,periodSeconds=30,failureThreshold=3,timeoutSeconds=3
+
+images:
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE}:$BUILD_ID
+
+options:
+  logging: CLOUD_LOGGING_ONLY

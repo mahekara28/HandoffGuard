@@ -58,21 +58,31 @@ input:not([type=file]),textarea,select { min-width:0; background:#fff; border:1p
 .riskband strong,.riskband small { display:block }
 .finding { background:#e9f0ea; border-left:3px solid var(--green); padding:15px 18px; margin-bottom:20px }
 .finding[data-tone=hold] { background:#f6f0e7; border-color:#947442 }
+.reviewmeta { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap }
+.warning { margin:0 0 20px; padding:10px 13px; border:1px solid #c59a5d; border-radius:5px; background:#fff7e7 }
+#relatedApprovals { margin:18px 0; padding:14px 16px; border:1px solid var(--rule); border-radius:5px; background:#fff }
+#relatedApprovals>h4 { margin-bottom:4px }
+#relatedList details small { display:block; overflow-wrap:anywhere }
+#relatedList details p { margin:7px 0 }
 h3 { font-size:23px; letter-spacing:-.035em }
 h4 { font-size:14px }
 blockquote,pre { margin:5px 0; white-space:pre-wrap; overflow-wrap:anywhere; font:inherit }
 #report details { padding:12px 0; border-bottom:1px solid var(--rule) }
 .actions { flex-wrap:wrap; margin:16px 0 }
-#report input,#login input { display:block; width:100% }
+#report input,#login input,#tokenLogin input { display:block; width:100% }
 dialog { width:min(500px,94vw); color:var(--ink); border:1px solid var(--rule); border-radius:8px; padding:22px; max-height:80vh }
 dialog::backdrop { background:#1729224d }
 dialog select { margin:15px 0; width:100% }
 .queueitem { display:flex; width:100%; justify-content:space-between; gap:12px; padding:13px 4px; border:0; border-bottom:1px solid var(--rule); border-radius:0; text-align:left; overflow-wrap:anywhere }
 .queueitem small { flex-shrink:0 }
-.testresult,#login { background:white; border:1px solid var(--rule); padding:20px; margin-bottom:26px; border-radius:6px }
+.testresult,#login,#tokenLogin { background:white; border:1px solid var(--rule); padding:20px; margin-bottom:26px; border-radius:6px }
 #closeTest { float:right }
-#login { max-width:420px }
-#login button { margin-top:12px }
+#login,#tokenLogin { max-width:420px }
+#login button,#tokenLogin button { margin-top:12px }
+#tokenLogin .meta { margin:7px 0 14px }
+.testresult .meta { margin-top:6px }
+.testresult li { margin-top:10px }
+.testresult li p { margin:3px 0 }
 #notice:not(:empty) { position:sticky; bottom:12px; padding:10px 15px; margin:14px 0; border-radius:5px; background:#263835; color:#fff }
 .sr,.filepick { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden }
 :focus-visible,.filepick:focus-visible+.upload { outline:2px solid #367481; outline-offset:3px }
