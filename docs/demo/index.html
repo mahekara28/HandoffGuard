@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="description" content="An animated visual explanation of Evidence before an agent handoff." />
+    <title>HandoffGuard</title>
+    <link rel="stylesheet" href="illustration.css" />
+  </head>
+  <body>
+    <a class="skip" href="#chapter-title">Skip to explanation</a>
+    <header class="masthead">
+      <a class="brand" href="#drift">HandoffGuard</a>
+      <button id="sources-button">Sources &amp; scope</button>
+    </header>
+    <section class="intro">
+      <p class="eyebrow">INTERACTIVE FIELD GUIDE</p>
+      <h1>Evidence before an agent handoff</h1>
+      <p id="scope"></p>
+    </section>
+    <nav id="chapters" aria-label="Explanation chapters"></nav>
+    <main>
+      <aside class="chapter-copy">
+        <p class="eyebrow" id="chapter-number"></p>
+        <h2 id="chapter-title" tabindex="-1"></h2>
+        <p id="chapter-description"></p>
+        <div id="chapter-sources"></div>
+      </aside>
+      <section class="visual-column" aria-label="Animated explanation">
+        <div class="legend" id="legend"></div>
+        <div class="stage" id="stage"></div>
+        <div class="step-caption" aria-live="polite">
+          <span id="step-number"></span><p id="step-text"></p>
+        </div>
+        <div class="playback">
+          <button id="play" aria-label="Pause animation">Ⅱ</button>
+          <button id="replay" aria-label="Replay chapter">↺</button>
+          <input id="timeline" type="range" min="0" max="1000" value="0" aria-label="Animation progress" />
+          <button id="step">Step →</button>
+          <button id="speed" aria-label="Playback speed">1×</button>
+        </div>
+      </section>
+    </main>
+    <section class="takeaway"><small>THE IMPORTANT BIT</small><p id="takeaway"></p></section>
+    <footer>
+      <button id="previous">← Previous</button><span id="position"></span><button id="next">Next →</button>
+    </footer>
+    <details class="notes"><summary>Explanation &amp; speaker notes <span>+</span></summary><div id="notes"></div></details>
+    <dialog id="sources-dialog">
+      <div class="dialog-head"><h2>Sources &amp; scope</h2><button id="close-sources" aria-label="Close">×</button></div>
+      <p id="dialog-scope"></p><div id="all-sources"></div>
+    </dialog>
+    <script src="content.js"></script>
+    <script src="illustration.js"></script>
+  </body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "passed": true,
+  "steps": [
+    {
+      "label": "Approved revision 1 can be released",
+      "passed": true
+    },
+    {
+      "label": "The changed instruction is flagged",
+      "passed": true
+    },
+    {
+      "label": "The old approval stops working",
+      "passed": true
+    },
+    {
+      "label": "The rejected instruction stays held",
+      "passed": true
+    },
+    {
+      "label": "Only corrected revision 3 is released",
+      "passed": true
+    }
+  ]
+}

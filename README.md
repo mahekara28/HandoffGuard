@@ -1,8 +1,41 @@
 # HandoffGuard
 
-HandoffGuard is the approval gate for multi-agent handoffs and shared memory: nothing ships to the next agent until Gemini has cited its evidence and a reviewer has released the current revision.
+**Evidence before the next agent acts.**
 
-The service checks a proposed handoff against its source instruction and earlier approved decisions. Exact source and handoff quotes are verified locally, the highest-risk finding drives the recommendation, and only an approved current revision can be fetched by a receiving agent. Recognized secrets and instruction-override attempts are blocked before model or evidence-storage calls.
+A Gemini-powered review and release gate for agent handoffs. Compare the proposed instruction with its source, inspect cited findings, and release only an approved current revision.
+
+[Watch the 60-second demo](https://mahekara28.github.io/HandoffGuard/) · [Explore the animated workflow](https://mahekara28.github.io/HandoffGuard/demo/) · [Kaggle writeup](docs/KAGGLE_WRITEUP.md) · [Deployment guide](docs/DEPLOY.md)
+
+[![Watch the prototype walkthrough](docs/assets/video-frame-0.png)](https://mahekara28.github.io/HandoffGuard/assets/handoffguard-demo.mp4)
+
+## The failure we want to catch
+
+> Source: **Keep** the deprecated API alias.
+>
+> Handoff: **Remove** the deprecated API alias.
+
+The second agent receives a plausible instruction that reverses the requirement. HandoffGuard checks that boundary before the receiving agent gets a releasable packet.
+
+## Review is a workflow, not just a score
+
+1. **Submit:** send the source, proposed handoff, and task reference.
+2. **Inspect:** Gemini returns structured findings; local checks verify the quoted evidence.
+3. **Decide:** approve, reject, or request clarification. Human approval is the default.
+4. **Release:** fetch only an approved current revision. Editing supersedes the prior packet and invalidates its old approval.
+
+Approved decisions can become reviewed memory for later handoffs. Prior context informs the review; it does not bypass the release gate.
+
+## Architecture
+
+![HandoffGuard Google Cloud deployment architecture](docs/assets/architecture.svg)
+
+The local desk uses Python and SQLite. The repository includes configurable Gemini, Cloud Run, Firestore, Firebase, Cloud Storage and BigQuery paths. **The public walkthrough does not claim a live GCP backend.** See the deployment guide for credentials, roles, indexes and verification.
+
+## Prototype evidence
+
+![Actual offline release check in the review desk](docs/assets/release-proof.jpg)
+
+The submission checkout passed **32 offline tests** and the actual desk passed **5/5 release lifecycle checks**. [Recorded check output](docs/assets/release-check.json). The video combines a synthetic explanatory workflow with this actual capture. Animation timing is illustrative. Live Gemini accuracy is not established by the offline tests.
 
 ## Run locally
 
